@@ -11,7 +11,7 @@
     <string name="export_report">保存汇总 JSON 文件</string>
     <string name="licenses_button">许可证 / 开发说明</string>
     <string name="licenses_title">许可证</string>
-    <string name="licenses_notice">非官方诊断构建，不是 SillyTavern 正式发行版。源码和构建说明位于随工程提供的 README.md；公开分发须同时提供对应源码，详见 docs/plan.md 第11节。第三方声明保存在 APK 的 assets/licenses/ 中。\n\n</string>
+    <string name="licenses_notice">非官方诊断构建，不是 SillyTavern 正式发行版。源码和构建说明位于随工程提供的 README.md；公开分发须同时提供对应源码，详见 docs/archive/plan.md 第11节。第三方声明保存在 APK 的 assets/licenses/ 中。\n\n</string>
     <string name="close">关闭</string>
     <string name="ready_to_start">点击开始。将自动记录系统/页大小、构建指纹，以及两次不同 Node 服务进程的结果。</string>
     <string name="collecting">正在收集设备信息与构建指纹…</string>

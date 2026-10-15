@@ -168,8 +168,7 @@ The repository ships a GitHub Actions workflow (`.github/workflows/android-apk.y
 ### Detailed technical docs
 See the `docs/` directory for implementation details and verification notes:
 - [First-run online install architecture and security boundaries](docs/first-run-install.md)
-- [Background generation and keep-alive mechanism](docs/background-experiment.md)
-- [Full-screen WebView and edge gestures](docs/p1-fullscreen.md)
+- [Full-screen WebView and edge gestures](docs/archive/p1-fullscreen.md)
 - [CI builds, automated tests and release guide](docs/ci-release.md)
 - [Node.js cross-compilation and patch details](patches/README.md)
 

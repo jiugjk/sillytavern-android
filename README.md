@@ -168,8 +168,7 @@ python3 tools/app/verify.py --variant debug android-app/app/build/outputs/apk/de
 ### 详细技术文档
 关于底层实现细节与验证，请查阅 `docs/` 目录：
 - [首次联网安装架构与安全边界](docs/first-run-install.md)
-- [后台生成与保活机制技术说明](docs/background-experiment.md)
-- [全屏 WebView 与边缘手势实现](docs/p1-fullscreen.md)
+- [全屏 WebView 与边缘手势实现](docs/archive/p1-fullscreen.md)
 - [CI 构建、自动化测试与发布指南](docs/ci-release.md)
 - [Node.js 交叉编译与 Patch 细节](patches/README.md)
 
