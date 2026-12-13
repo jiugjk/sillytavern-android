@@ -1,6 +1,6 @@
 # GitHub Actions 构建与发布
 
-[PR 检查](../.github/workflows/pr-checks.yml)会在创建或更新 PR 时自动运行，覆盖独立 Kotlin 核心模块、上游固定版本、图标、Python 和 Node 宿主测试，包括固定版本的真实 ST 服务。PR 检查只使用只读权限，运行时无需签名密钥。
+[PR 检查](../.github/workflows/pr-checks.yml)会在创建或更新 PR 时自动运行，覆盖独立 Kotlin 核心模块、上游固定版本、图标、Python 和 Node 宿主测试，包括固定版本的真实 ST 服务。独立 Android 源码检查会编译两个应用、资源和测试源码，不打包 APK；该任务不需要预先交叉编译 Node。完整 APK 工作流继续使用真实运行时和安装资源执行打包、链接及内容校验。PR 检查只使用只读权限，运行时无需签名密钥。
 
 完整 APK 构建耗时较长，[`.github/workflows/android-build.yml`](../.github/workflows/android-build.yml) 仍然手动触发
 （Actions → **Android APK** → Run workflow）。它复刻 README 里的本机流程，不改变任何既有校验门禁。

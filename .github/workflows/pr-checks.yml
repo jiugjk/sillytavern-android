@@ -60,6 +60,32 @@ jobs:
       - name: Run all host tests including the real server
         run: node --test tests/host/*.test.mjs
 
+  android-sources:
+    name: Android source compilation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.0.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6.3.0
+        with:
+          validate-wrappers: true
+      - name: Install pinned Android platform and build tools
+        run: |
+          sdkmanager "platforms;android-$(jq -r .android.compileSdk upstream.lock.json)" "build-tools;$(jq -r .android.buildToolsVersion upstream.lock.json)"
+      # This job checks Kotlin, resources and both test source sets. It does not
+      # package an APK or exercise native code. The manual APK workflow verifies
+      # the real runtime, prepared assets, JNI linking and packaged contents.
+      - name: Compile launcher and test sources
+        run: ./android-app/gradlew -p android-app --no-daemon :app:compileDebugKotlin :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin -x :app:prepareApp
+      - name: Compile probe and test sources
+        run: ./android/gradlew -p android --no-daemon :runtime-probe:compileDebugKotlin :runtime-probe:compileDebugUnitTestKotlin :runtime-probe:compileDebugAndroidTestKotlin -x :runtime-probe:prepareProbeAssets
+
   icons:
     name: Icon generation
     # CairoSVG also uses the system Cairo library. Pin its OS family so a

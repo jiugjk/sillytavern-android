@@ -51,3 +51,11 @@ cd android
 ```
 
 启动器集成测试需要 Android SDK、JDK 21、Android NDK 和构建锁文件中指定的工具版本。JVM core 测试只需要 JDK 17 或更高版本。
+
+## 资源生成
+
+图标生成依赖在 `tools/icons/requirements.txt` 中锁定。CI 使用 Ubuntu 24.04 的 Cairo 渲染库，PNG 编码显式使用锁定的 zlib-ng，避免不同 Pillow 发行包链接的 zlib 版本改变输出。生成检查逐字节比较全部图标和来源清单。
+
+## 回归约束
+
+PR 检查会验证 core 不导入 Android、启动器或探测器代码。构建身份测试确保 core 与共享桥接代码变更会更新 APK 身份，测试代码和独立探测器变更不会改变启动器身份。
