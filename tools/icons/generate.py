@@ -9,12 +9,14 @@ import math
 from pathlib import Path
 import re
 import sys
+import zlib
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'build/icon-tools'))
 import cairosvg
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, PngImagePlugin
+from zlib_ng import zlib_ng
 
 SVG = 'http://www.w3.org/2000/svg'
 ANDROID = 'http://schemas.android.com/apk/res/android'
@@ -110,6 +112,25 @@ def svg_image(width, height, paths, background=None, mono=False, notification=Fa
     return ET.tostring(node, encoding='utf-8')
 
 
+def encode_png(image):
+    """Use one pinned compressor across Pillow wheels and operating systems."""
+    chunks = PngImagePlugin.getchunks(image, optimize=True)
+    scanlines = zlib.decompress(b''.join(data for name, data, _ in chunks if name == b'IDAT'))
+    compressor = zlib_ng.compressobj(9, zlib_ng.DEFLATED, 15, 9, zlib_ng.Z_FILTERED)
+    compressed = compressor.compress(scanlines) + compressor.flush()
+    output = io.BytesIO()
+    output.write(b'\x89PNG\r\n\x1a\n')
+    written = False
+    for name, data, _ in chunks:
+        if name == b'IDAT':
+            if written:
+                continue
+            data = compressed
+            written = True
+        PngImagePlugin.putchunk(output, name, data)
+    return output.getvalue()
+
+
 def raster(svg, size, rounded=False):
     pixels = cairosvg.svg2png(bytestring=svg, output_width=size * 4, output_height=size * 4)
     image = Image.open(io.BytesIO(pixels)).convert('RGBA')
@@ -118,8 +139,7 @@ def raster(svg, size, rounded=False):
         ImageDraw.Draw(mask).ellipse((0, 0, image.width - 1, image.height - 1), fill=255)
         image.putalpha(mask)
     image = image.resize((size, size), Image.Resampling.LANCZOS)
-    buffer = io.BytesIO(); image.save(buffer, format='PNG', optimize=True)
-    return buffer.getvalue()
+    return encode_png(image)
 
 
 def adaptive(mono=False):
