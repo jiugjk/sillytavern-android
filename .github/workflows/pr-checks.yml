@@ -77,7 +77,8 @@ jobs:
           validate-wrappers: true
       - name: Install pinned Android platform and build tools
         run: |
-          sdkmanager "platforms;android-$(jq -r .android.compileSdk upstream.lock.json)" "build-tools;$(jq -r .android.buildToolsVersion upstream.lock.json)"
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK not found on this runner}}"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-$(jq -r .android.compileSdk upstream.lock.json)" "build-tools;$(jq -r .android.buildToolsVersion upstream.lock.json)"
       # This job checks Kotlin, resources and both test source sets. It does not
       # package an APK or exercise native code. The manual APK workflow verifies
       # the real runtime, prepared assets, JNI linking and packaged contents.
