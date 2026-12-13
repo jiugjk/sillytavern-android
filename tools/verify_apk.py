@@ -12,6 +12,8 @@ import zipfile
 
 from runtime_common import ROOT, capture, identity, inspect_elf, probe_manifest, read_lock, run, sdk_paths, sha256, verify_artifacts
 
+from native_bridge import check_bridge_symbols
+
 
 def check_badging(badging):
     patterns = [r"^package: name='dev\.stshell\.probe' ",
@@ -56,6 +58,8 @@ def main():
             path = Path(tmp) / Path(entry.filename).name
             path.write_bytes(package.read(entry))
             inspect_elf(path, tc / 'bin/llvm-readelf', extra_dependencies={'libnode.so'})
+            if path.name == 'libstnodebridge.so':
+                check_bridge_symbols(capture([tc / 'bin/llvm-readelf', '--dyn-syms', '--wide', path]))
             if path.name == 'libnode.so' and sha256(path) != manifest['files']['lib/libnode.so']:
                 raise ValueError('Packaged libnode differs from the verified build')
     print(f'PASS: {args.apk} ({args.apk.stat().st_size} bytes), signatures/ABI/ELF/ZIP/runtime identity; device execution NOT checked')

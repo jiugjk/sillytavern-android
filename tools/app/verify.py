@@ -23,6 +23,8 @@ from runtime_common import capture, inspect_elf, read_lock, run, sdk_paths, sha2
 # tools/app/prepare.py writes this inventory next to the assets it manages.
 INVENTORY_NAME = 'managed-assets.json'
 
+from native_bridge import check_bridge_symbols
+
 
 def digest(stream):
     h = hashlib.sha256()
@@ -148,6 +150,8 @@ def main():
             with apk.open(item) as stream, target.open('wb') as out:
                 for block in iter(lambda: stream.read(1024 * 1024), b''): out.write(block)
             inspect_elf(target, tc / 'bin/llvm-readelf', extra_dependencies={'libnode.so'})
+            if target.name == 'libstnodebridge.so':
+                check_bridge_symbols(capture([tc / 'bin/llvm-readelf', '--dyn-syms', '--wide', target]))
             if target.name == 'libnode.so' and sha256(target) != runtime['files']['lib/libnode.so']: raise ValueError('Changed libnode')
     signature = 'signed' if signed else 'UNSIGNED'
     print(f'PASS: APK static checks ({args.variant}, {signature}), {args.apk.stat().st_size} bytes.')
