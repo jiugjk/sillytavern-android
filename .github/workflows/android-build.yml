@@ -397,6 +397,19 @@ jobs:
             python3 tools/app/verify.py --variant release "$apk"
           fi
 
+      - name: Upload test and lint reports
+        if: always() && inputs.run_checks
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: android-test-reports
+          path: |
+            android-app/core/build/test-results/
+            android-app/app/build/test-results/
+            android-app/app/build/reports/
+            android/runtime-probe/build/test-results/
+            android/runtime-probe/build/reports/
+          if-no-files-found: warn
+
       - name: Collect APKs
         id: collect
         run: |
