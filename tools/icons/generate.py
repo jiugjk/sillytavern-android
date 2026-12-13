@@ -192,8 +192,16 @@ def main():
     for name, data in outputs.items():
         path = RES / name
         if args.check:
-            if not path.is_file() or path.read_bytes() != data:
-                raise ValueError(f'Icon differs from generated source: {name}')
+            if not path.is_file():
+                raise ValueError(f'Missing icon: {name}')
+            actual = path.read_bytes()
+            if actual != data:
+                detail = ''
+                if name.endswith('.png'):
+                    with Image.open(io.BytesIO(actual)) as saved, Image.open(io.BytesIO(data)) as built:
+                        same_pixels = saved.size == built.size and saved.convert('RGBA').tobytes() == built.convert('RGBA').tobytes()
+                    detail = ' (encoding differs)' if same_pixels else ' (rendered pixels differ)'
+                raise ValueError(f'Icon differs from generated source: {name}{detail}. Stored {sha(actual)}, generated {sha(data)}')
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)

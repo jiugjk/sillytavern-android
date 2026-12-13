@@ -62,7 +62,9 @@ jobs:
 
   icons:
     name: Icon generation
-    runs-on: ubuntu-latest
+    # CairoSVG also uses the system Cairo library. Pin its OS family so a
+    # runner image migration cannot silently change rasterization.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
@@ -73,5 +75,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 -m pip install -r tools/icons/requirements.txt
-      - run: python3 tools/icons/generate.py --check
+      - name: Check reproducible icons
+        run: |
+          python3 -c "import cairocffi, PIL.features; print('Cairo', cairocffi.cairo_version_string(), 'zlib', PIL.features.version('zlib'))"
+          python3 tools/icons/generate.py --check
       - run: python3 tools/icons/test_icons.py -v
