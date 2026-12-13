@@ -143,7 +143,7 @@
 如果你希望自行构建 APK 或修改外层壳工程，可以参考以下开发说明：
 
 ### 本机环境要求
-- Linux (x86_64) 或具有交叉编译工具链的环境
+- Linux x86_64，安装 g++ 和 libatomic
 - JDK 21 (`JAVA_HOME`)
 - Android SDK (platform: `android-36`, build-tools: `35.0.0`)
 - Android NDK (`30.0.16248370`) 与 CMake (`3.22.1`)
@@ -152,22 +152,32 @@
 
 ### 快速构建 APK
 ```bash
-# 1. 准备安装器与前端资源
+# 1. 初始化固定版本的上游源码，编译 Node 并准备安装器
+git submodule update --init --recursive
+python3 tools/verify_project.py
+python3 tools/build_node.py
+python3 tools/verify_runtime_artifacts.py
 python3 tools/app/prepare_installer.py
 
-# 2. 编译并校验 Debug APK
+# 2. 运行平台无关核心测试、应用测试和 Android lint
 cd android-app
+./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
+
+# 3. 编译 Debug APK
 ./gradlew :app:assembleDebug
 cd ..
 python3 tools/app/verify.py --variant debug android-app/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+工程模块按职责拆分，`android-app/core` 保存纯 Kotlin 业务状态与策略，`android-app/app` 负责 Android 服务、WebView 和控制面板，`android/native-bridge` 为启动器与独立探测器共用 JNI 入口，`android/runtime-probe` 单独验证 Node 运行时能力。
+
 ### GitHub Actions 自动构建
-仓库内置了 GitHub Actions 工作流（`.github/workflows/android-apk.yml`），支持手动触发编译 `release` 或 `debug` APK，并自动发布到 GitHub Releases。
+仓库内置了 GitHub Actions 工作流（`.github/workflows/android-build.yml`），支持手动触发编译 `release` 或 `debug` APK，并自动发布到 GitHub Releases。
 
 ### 详细技术文档
 关于底层实现细节与验证，请查阅 `docs/` 目录：
 - [首次联网安装架构与安全边界](docs/first-run-install.md)
+- [工程模块与依赖边界](docs/architecture.md)
 - [全屏 WebView 与边缘手势实现](docs/archive/p1-fullscreen.md)
 - [CI 构建、自动化测试与发布指南](docs/ci-release.md)
 - [Node.js 交叉编译与 Patch 细节](patches/README.md)

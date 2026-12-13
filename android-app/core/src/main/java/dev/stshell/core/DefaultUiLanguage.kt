@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-package dev.stshell.app
+package dev.stshell.core
 
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,6 +24,52 @@ def load(name, relative) -> Any:
 
 
 class BuildReviewTests(unittest.TestCase):
+    def test_apk_identity_includes_core_and_shared_bridge_sources(self):
+        module = load('review_identity', 'tools/app/app_inputs.py')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pointer = root / 'build/installer/current.json'
+            pointer.parent.mkdir(parents=True)
+            pointer.write_text('{}')
+            names = [
+                'android-app/app/src/main/java/Launcher.kt',
+                'android-app/core/src/main/java/State.kt',
+                'android/native-bridge/src/main/java/NativeNode.kt',
+                'android/native-bridge/src/main/cpp/node_bridge.cpp',
+                'android/native-bridge/src/main/cpp/CMakeLists.txt',
+                'android-app/core/build.gradle.kts',
+            ]
+            for name in names:
+                file = root / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text('original')
+            with patch.object(module, 'ROOT', root):
+                original = module.contract()
+                self.assertTrue(set(names).issubset(original['inputs']))
+                for name in names:
+                    with self.subTest(name=name):
+                        file = root / name
+                        file.write_text('changed')
+                        self.assertNotEqual(original['appIdentity'], module.contract()['appIdentity'])
+                        file.write_text('original')
+                for name in ['android-app/core/src/test/java/StateTest.kt',
+                             'android-app/app/src/androidTest/java/LayoutTest.kt',
+                             'android/runtime-probe/src/main/java/Probe.kt']:
+                    file = root / name
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_text('test-only change')
+                self.assertEqual(original, module.contract())
+
+    def test_core_sources_keep_platform_dependencies_out(self):
+        core = ROOT / 'android-app/core/src/main'
+        sources = list(core.rglob('*.kt'))
+        self.assertTrue(sources)
+        import re
+        forbidden = re.compile(r'^import (?:android\.|androidx\.|dev\.stshell\.(?:app|probe|runtime)\.)', re.MULTILINE)
+        for source in sources:
+            with self.subTest(source=source):
+                self.assertIsNone(forbidden.search(source.read_text(encoding='utf-8')))
+
     def test_version_space_variants_round_trip(self):
         module = load('review_bump', 'tools/ci/bump_version.py')
         with tempfile.TemporaryDirectory() as tmp:

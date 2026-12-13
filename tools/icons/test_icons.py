@@ -6,7 +6,7 @@ import re
 import unittest
 import xml.etree.ElementTree as ET
 
-from generate import ANDROID, DENSITIES, RES, ROOT, SAFE_DIAMETER, SOURCE, SOURCE_HASH, artwork, generated, sha
+from generate import ANDROID, DENSITIES, RES, ROOT, SAFE_DIAMETER, SOURCE, SOURCE_HASH, artwork, encode_png, generated, sha
 from PIL import Image
 
 
@@ -14,6 +14,13 @@ class IconTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.outputs = generated()
+
+    def test_png_encoder_reproduces_existing_assets(self):
+        for density in DENSITIES:
+            for name in ('ic_launcher', 'ic_launcher_round'):
+                path = RES / f'mipmap-{density}/{name}.png'
+                with self.subTest(path=path), Image.open(path) as image:
+                    self.assertEqual(encode_png(image), path.read_bytes())
 
     def test_all_density_assets_have_exact_dimensions(self):
         for density, size in DENSITIES.items():
@@ -51,7 +58,7 @@ class IconTests(unittest.TestCase):
         self.assertTrue(any(min(r, g, b) > 240 and a > 200 for r, g, b, a in pixels))
 
     def test_checked_in_assets_and_source_are_unchanged(self):
-        self.assertEqual(sha(SOURCE.read_bytes()), SOURCE_HASH)
+        self.assertEqual(sha(SOURCE.read_bytes().replace(b'\r\n', b'\n')), SOURCE_HASH)
         for name, data in self.outputs.items():
             self.assertEqual((RES / name).read_bytes(), data, name)
 

@@ -32,7 +32,10 @@ def required(node, message):
 def verify():
     metadata = json.loads((ROOT / 'tools/icons/manifest.json').read_text())
     for name, wanted in metadata['sources'].items():
-        digest = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+        source = (ROOT / name).read_bytes()
+        if name.lower().endswith('.svg'):
+            source = source.replace(b'\r\n', b'\n')
+        digest = hashlib.sha256(source).hexdigest()
         check(digest == wanted, f'Source artwork hash mismatch: {name}')
     for name, wanted in metadata['files'].items():
         data = (RES / name).read_bytes()

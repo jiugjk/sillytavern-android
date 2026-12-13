@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 from runtime_common import check_elf_text, identity, probe_manifest, read_lock
 from verify_runtime_report import REQUIRED_TESTS, verify_report
 from verify_apk import check_badging
+from native_bridge import check_bridge_symbols, JNI_ENTRY
 
 
 class ApkPolicyTests(unittest.TestCase):
@@ -25,6 +26,21 @@ class ApkPolicyTests(unittest.TestCase):
                      self.good.replace('application-debuggable', '')]:
             with self.subTest(text=text), self.assertRaises(ValueError):
                 check_badging(text)
+
+
+class BridgeSymbolTests(unittest.TestCase):
+    good = '42: 0000000000001000 200 FUNC GLOBAL DEFAULT 12 ' + JNI_ENTRY + '\n'
+
+    def test_shared_bridge_exports_the_kotlin_jni_entry(self):
+        check_bridge_symbols(self.good)
+
+    def test_missing_old_undefined_and_local_entries_are_rejected(self):
+        for symbols in ['', self.good.replace('runtime', 'probe'),
+                        self.good.replace('DEFAULT 12', 'DEFAULT UND'),
+                        self.good.replace('GLOBAL', 'LOCAL'),
+                        self.good.replace(JNI_ENTRY, JNI_ENTRY + '_other')]:
+            with self.subTest(symbols=symbols), self.assertRaises(ValueError):
+                check_bridge_symbols(symbols)
 
 
 class ElfTests(unittest.TestCase):

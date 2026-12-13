@@ -8,10 +8,11 @@ import android.os.Process
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
-import org.json.JSONObject
+import dev.stshell.runtime.NativeNode
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
+import org.json.JSONObject
 
 class NodeProbeService : Service() {
     private val started = AtomicBoolean(false)

@@ -9,12 +9,14 @@ import math
 from pathlib import Path
 import re
 import sys
+import zlib
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'build/icon-tools'))
 import cairosvg
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, PngImagePlugin
+from zlib_ng import zlib_ng
 
 SVG = 'http://www.w3.org/2000/svg'
 ANDROID = 'http://schemas.android.com/apk/res/android'
@@ -39,7 +41,9 @@ def xml_bytes(element):
 
 
 def artwork():
-    data = SOURCE.read_bytes()
+    # Normalize Git's optional Windows checkout conversion so the generated
+    # vectors remain tied to the exact pinned UTF-8 source blob.
+    data = SOURCE.read_bytes().replace(b'\r\n', b'\n')
     if sha(data) != SOURCE_HASH or sha(BACKGROUND_SOURCE.read_bytes()) != BACKGROUND_HASH:
         raise ValueError('Upstream icon source changed; review the new artwork before generating')
     root = ET.fromstring(data)
@@ -108,6 +112,25 @@ def svg_image(width, height, paths, background=None, mono=False, notification=Fa
     return ET.tostring(node, encoding='utf-8')
 
 
+def encode_png(image):
+    """Use one pinned compressor across Pillow wheels and operating systems."""
+    chunks = PngImagePlugin.getchunks(image, optimize=True)
+    scanlines = zlib.decompress(b''.join(data for name, data, _ in chunks if name == b'IDAT'))
+    compressor = zlib_ng.compressobj(9, zlib_ng.DEFLATED, 15, 9, zlib_ng.Z_FILTERED)
+    compressed = compressor.compress(scanlines) + compressor.flush()
+    output = io.BytesIO()
+    output.write(b'\x89PNG\r\n\x1a\n')
+    written = False
+    for name, data, _ in chunks:
+        if name == b'IDAT':
+            if written:
+                continue
+            data = compressed
+            written = True
+        PngImagePlugin.putchunk(output, name, data)
+    return output.getvalue()
+
+
 def raster(svg, size, rounded=False):
     pixels = cairosvg.svg2png(bytestring=svg, output_width=size * 4, output_height=size * 4)
     image = Image.open(io.BytesIO(pixels)).convert('RGBA')
@@ -116,8 +139,7 @@ def raster(svg, size, rounded=False):
         ImageDraw.Draw(mask).ellipse((0, 0, image.width - 1, image.height - 1), fill=255)
         image.putalpha(mask)
     image = image.resize((size, size), Image.Resampling.LANCZOS)
-    buffer = io.BytesIO(); image.save(buffer, format='PNG', optimize=True)
-    return buffer.getvalue()
+    return encode_png(image)
 
 
 def adaptive(mono=False):
@@ -190,8 +212,16 @@ def main():
     for name, data in outputs.items():
         path = RES / name
         if args.check:
-            if not path.is_file() or path.read_bytes() != data:
-                raise ValueError(f'Icon differs from generated source: {name}')
+            if not path.is_file():
+                raise ValueError(f'Missing icon: {name}')
+            actual = path.read_bytes()
+            if actual != data:
+                detail = ''
+                if name.endswith('.png'):
+                    with Image.open(io.BytesIO(actual)) as saved, Image.open(io.BytesIO(data)) as built:
+                        same_pixels = saved.size == built.size and saved.convert('RGBA').tobytes() == built.convert('RGBA').tobytes()
+                    detail = ' (encoding differs)' if same_pixels else ' (rendered pixels differ)'
+                raise ValueError(f'Icon differs from generated source: {name}{detail}. Stored {sha(actual)}, generated {sha(data)}')
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)

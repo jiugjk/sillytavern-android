@@ -55,7 +55,7 @@ def probe_manifest():
     # Include actual test/bridge code, not just libnode's build identity: changing
     # probe assertions must invalidate old device reports even on the same Node.
     paths = set()
-    for directory in [ROOT / 'runtime/probe', ROOT / 'android/runtime-probe/src']:
+    for directory in [ROOT / 'runtime/probe', ROOT / 'android/runtime-probe/src', ROOT / 'android/native-bridge/src']:
         paths.update(p for p in directory.rglob('*') if p.is_file())
     paths.update((ROOT / 'tools').glob('*.py'))
     paths.update(ROOT / name for name in [

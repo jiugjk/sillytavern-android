@@ -23,14 +23,22 @@ on:
         description: Publish the APKs to GitHub Releases
         type: boolean
         default: true
+      sign_release:
+        description: Use the repository signing key for release APKs (required to publish)
+        type: boolean
+        default: true
       prerelease:
         description: Mark the GitHub Release as a pre-release
         type: boolean
         default: true
       run_checks:
-        description: Run unit tests and Android lint before packaging
+        description: Run core, app and probe tests, lint and probe APK verification
         type: boolean
         default: true
+      run_live_test:
+        description: Test a real first install against GitHub and npm on an isolated Linux host
+        type: boolean
+        default: false
       runtime_runner:
         description: Runner label for the Node cross-build (use a bigger runner if the 6h limit is tight)
         type: string
@@ -173,6 +181,26 @@ jobs:
           path: build/installer
           key: ${{ needs.plan.outputs.payload-key }}
 
+  live:
+    name: Live install and offline reuse
+    if: inputs.run_live_test
+    needs: plan
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/android-toolchain
+        with:
+          android-sdk: 'false'
+          node-version: ${{ needs.plan.outputs.node-version }}
+          npm-version: ${{ needs.plan.outputs.npm-version }}
+      - run: python3 tools/app/prepare_installer.py
+      - run: node --test tests/host/online-install.live.mjs
+
   apk:
     name: Build APKs
     needs: [plan, runtime, payload]
@@ -283,7 +311,7 @@ jobs:
         id: signing
         # The secrets context is not available in step-level `if:`, so the
         # "is the keystore configured?" test has to happen inside the script.
-        if: inputs.build_type != 'debug'
+        if: inputs.sign_release && inputs.build_type != 'debug'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -327,7 +355,13 @@ jobs:
       - name: Run unit tests and lint
         if: inputs.run_checks
         working-directory: android-app
-        run: ./gradlew --build-cache --no-daemon :app:testDebugUnitTest :app:lintDebug
+        run: ./gradlew --build-cache --no-daemon :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest
+
+      - name: Test and verify the shared bridge in the runtime probe
+        if: inputs.run_checks
+        run: |
+          ./android/gradlew -p android --build-cache --no-daemon :runtime-probe:testDebugUnitTest :runtime-probe:lintDebug :runtime-probe:assembleDebug :runtime-probe:assembleDebugAndroidTest
+          python3 tools/verify_apk.py android/runtime-probe/build/outputs/apk/debug/runtime-probe-debug.apk
 
       - name: Assemble debug APK
         if: inputs.build_type != 'release'
@@ -338,9 +372,9 @@ jobs:
         if: inputs.build_type != 'debug'
         working-directory: android-app
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ inputs.sign_release && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: ${{ inputs.sign_release && secrets.ANDROID_KEY_ALIAS || '' }}
+          ANDROID_KEY_PASSWORD: ${{ inputs.sign_release && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: ./gradlew --build-cache --no-daemon :app:assembleRelease
 
       - name: Verify debug APK
@@ -362,6 +396,19 @@ jobs:
           else
             python3 tools/app/verify.py --variant release "$apk"
           fi
+
+      - name: Upload test and lint reports
+        if: always() && inputs.run_checks
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: android-test-reports
+          path: |
+            android-app/core/build/test-results/
+            android-app/app/build/test-results/
+            android-app/app/build/reports/
+            android/runtime-probe/build/test-results/
+            android/runtime-probe/build/reports/
+          if-no-files-found: warn
 
       - name: Collect APKs
         id: collect

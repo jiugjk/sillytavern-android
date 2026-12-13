@@ -14,6 +14,10 @@ import android.view.WindowInsetsAnimation
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.stshell.core.BrowserPhase
+import dev.stshell.core.LauncherGeometry
+import dev.stshell.core.LauncherUiState
+import dev.stshell.core.ServerPhase
 import kotlin.math.max
 import kotlin.math.min
 

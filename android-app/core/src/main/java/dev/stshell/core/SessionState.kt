@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-package dev.stshell.app
+package dev.stshell.core
 
 import org.json.JSONObject
 
@@ -82,7 +82,7 @@ data class Progress(val done: Int = 0, val total: Int = 0, val unit: ProgressUni
     val known: Boolean get() = total > 0
 
     /** 0..100 while the total is known; null keeps the bar indeterminate. */
-    val percent: Int? get() = InstallProgress.percentOf(done, total)
+    val percent: Int? get() = ProgressMetrics.percentOf(done, total)
 }
 
 /** Immutable snapshot of DOM availability flags extracted from the WebView. */

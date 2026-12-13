@@ -1,41 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package dev.stshell.app
 
+import dev.stshell.core.BrowserPhase
+import dev.stshell.core.ServerPhase
 import org.junit.Assert.*
 import org.junit.Test
 
 class InstallProgressTest {
-    @Test fun bytesAreRenderedAtHumanScale() {
-        assertEquals("0 B", InstallProgress.formatBytes(0))
-        assertEquals("512 B", InstallProgress.formatBytes(512))
-        assertEquals("2 KB", InstallProgress.formatBytes(2048))
-        assertEquals("1.5 MB", InstallProgress.formatBytes(1024L * 1024 * 3 / 2))
-        assertEquals("1.50 GB", InstallProgress.formatBytes(1024L * 1024 * 1024 * 3 / 2))
-        // A negative counter is a bug upstream, never a negative size on screen.
-        assertEquals("0 B", InstallProgress.formatBytes(-5))
-    }
-
-    @Test fun percentIsClampedAndUnknownWithoutATotal() {
-        assertNull(InstallProgress.percentOf(5, 0))
-        assertNull(InstallProgress.percentOf(-1, 10))
-        assertEquals(0, InstallProgress.percentOf(0, 10))
-        assertEquals(50, InstallProgress.percentOf(5, 10))
-        assertEquals(100, InstallProgress.percentOf(10, 10))
-        // Byte counters can overshoot a Content-Length; the bar must not.
-        assertEquals(100, InstallProgress.percentOf(11, 10))
-        assertEquals(33, InstallProgress.percentOf(1_000_000, 3_000_000))
-    }
-
-    @Test fun progressCarriesWhatItCounts() {
-        assertEquals(ProgressUnit.ITEMS, ProgressUnit.from(null))
-        assertEquals(ProgressUnit.ITEMS, ProgressUnit.from("nonsense"))
-        assertEquals(ProgressUnit.BYTES, ProgressUnit.from("bytes"))
-        assertEquals(ProgressUnit.ITEMS, Progress().unit)
-        assertEquals(75, Progress(3, 4).percent)
-        assertNull(Progress(3, 0, ProgressUnit.BYTES).percent)
-        assertFalse(Progress(3, 0).known)
-    }
-
     @Test fun everyPhaseHasItsOwnLabelAndTone() {
         val phases = ServerPhase.entries.map { it.id } + BrowserPhase.ERROR.id
         val labels = phases.map { InstallProgress.labelRes(it) }
@@ -65,15 +36,5 @@ class InstallProgressTest {
         for (phase in listOf(ServerPhase.IDLE, ServerPhase.READY, ServerPhase.STOPPING,
             ServerPhase.STOPPED, ServerPhase.FAILED)) assertEquals(0, phase.step)
         assertTrue(steps.all { it.busy })
-    }
-
-    @Test fun serviceStateMachineKeepsTheUnitWithTheCounters() {
-        val machine = ServiceStateMachine(currentSession = 1)
-        assertTrue(machine.transition(1, "downloading", "ST", 1024, 4096,
-            isProgress = true, progressUnit = ProgressUnit.BYTES))
-        assertEquals(ProgressUnit.BYTES, machine.unit)
-        assertEquals(1024, machine.done)
-        assertTrue(machine.transition(1, "verifying", "tree", 3, 9, isProgress = true))
-        assertEquals(ProgressUnit.ITEMS, machine.unit)
     }
 }

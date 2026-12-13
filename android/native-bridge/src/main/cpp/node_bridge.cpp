@@ -29,7 +29,7 @@ void redirect_logs() {
 }
 }
 extern "C" JNIEXPORT jint JNICALL
-Java_dev_stshell_probe_NativeNode_start(JNIEnv* env, jobject, jobjectArray arguments) {
+Java_dev_stshell_runtime_NativeNode_start(JNIEnv* env, jobject, jobjectArray arguments) {
     // node::Start is a once-per-process entry point. Restart the service process,
     // not the runtime inside the same process.
     if (started.exchange(true)) return 125;

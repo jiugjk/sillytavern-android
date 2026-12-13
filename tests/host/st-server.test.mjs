@@ -12,6 +12,7 @@ import { once } from 'node:events';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { pythonExecutable } from './python.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -125,7 +126,7 @@ test('official ST payload: security, real WASM, persistence and remote streaming
         assert(!fs.readFileSync(logPath, 'utf8').includes(transport.password), 'Credentials must not appear in logs');
     };
     try {
-        execFileSync('python3', ['tools/payload/verify.py', '--unpack', payloadRoot], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+        execFileSync(pythonExecutable, ['tools/payload/verify.py', '--unpack', payloadRoot], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
         port = await unusedPort(); origin = `http://127.0.0.1:${port}`;
         fs.mkdirSync(stateRoot, { mode: 0o700 });
         fs.writeFileSync(launchPath, JSON.stringify({ schemaVersion: 1, payloadRoot, stateRoot, port, manifestSha256: pointer.manifestSha256 }));

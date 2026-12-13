@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-package dev.stshell.app
+package dev.stshell.core
 
 /** Single-flight subscription, confined to the UI thread. Detaching only closes
  * the UI; reopening joins the same request, without retaining a dead Activity. */
-internal class UpdateFlight<T> {
+class UpdateFlight<T> {
     var running = false
         private set
     private var observer: ((T) -> Unit)? = null
@@ -29,7 +29,7 @@ internal class UpdateFlight<T> {
 }
 
 /** APK lookup is independent of whether the content has ever been installed. */
-internal fun collectUpdates(
+fun collectUpdates(
     installed: List<InstalledComponent>,
     app: () -> AppUpdate,
     component: (InstalledComponent) -> ComponentUpdate,

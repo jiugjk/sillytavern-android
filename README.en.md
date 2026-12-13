@@ -143,7 +143,7 @@ No. Mobile chips and memory are limited, and local inference means heavy heat an
 To build the APK yourself or modify the launcher shell:
 
 ### Local environment
-- Linux (x86_64) or an environment with the cross-compilation toolchain
+- Linux x86_64 with g++ and libatomic
 - JDK 21 (`JAVA_HOME`)
 - Android SDK (platform `android-36`, build-tools `35.0.0`)
 - Android NDK (`30.0.16248370`) and CMake (`3.22.1`)
@@ -152,22 +152,32 @@ To build the APK yourself or modify the launcher shell:
 
 ### Quick APK build
 ```bash
-# 1. Prepare the installer and front-end assets
+# 1. Check out the pinned sources, cross-compile Node and prepare the installer
+git submodule update --init --recursive
+python3 tools/verify_project.py
+python3 tools/build_node.py
+python3 tools/verify_runtime_artifacts.py
 python3 tools/app/prepare_installer.py
 
-# 2. Build and verify the debug APK
+# 2. Run platform-independent core tests, app tests, and Android lint
 cd android-app
+./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
+
+# 3. Build the debug APK
 ./gradlew :app:assembleDebug
 cd ..
 python3 tools/app/verify.py --variant debug android-app/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+Project modules follow responsibility boundaries. `android-app/core` contains pure Kotlin state and policy, `android-app/app` owns Android services, WebView, and controls, `android/native-bridge` provides the JNI entry compiled by both apps, and `android/runtime-probe` independently validates Node runtime capabilities.
+
 ### GitHub Actions builds
-The repository ships a GitHub Actions workflow (`.github/workflows/android-apk.yml`) that can be triggered manually to build a `release` or `debug` APK and publish it to GitHub Releases.
+The repository ships a GitHub Actions workflow (`.github/workflows/android-build.yml`) that can be triggered manually to build a `release` or `debug` APK and publish it to GitHub Releases.
 
 ### Detailed technical docs
 See the `docs/` directory for implementation details and verification notes:
 - [First-run online install architecture and security boundaries](docs/first-run-install.md)
+- [Project modules and dependency boundaries](docs/architecture.md)
 - [Full-screen WebView and edge gestures](docs/archive/p1-fullscreen.md)
 - [CI builds, automated tests and release guide](docs/ci-release.md)
 - [Node.js cross-compilation and patch details](patches/README.md)
