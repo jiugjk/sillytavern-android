@@ -66,7 +66,11 @@ test('transport credentials persist, remain private, and a port change/corruptio
         const second = transportIdentity(directory, 18766);
         assert.deepEqual(first, second);
         assert.match(first.password, /^[a-f0-9]{64}$/);
-        assert.equal(fs.statSync(path.join(directory, 'transport.json')).mode & 0o777, 0o600);
+        // POSIX permission bits are enforced on Android/Linux. Windows exposes
+        // ACLs through a different API and Node reports a synthetic mode there.
+        if (process.platform !== 'win32') {
+            assert.equal(fs.statSync(path.join(directory, 'transport.json')).mode & 0o777, 0o600);
+        }
         assert.throws(() => transportIdentity(directory, 18767), /origin mismatch/);
         fs.writeFileSync(path.join(directory, 'transport.json'), '{bad');
         assert.throws(() => transportIdentity(directory, 18766), /refusing to regenerate/);

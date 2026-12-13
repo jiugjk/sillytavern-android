@@ -2,52 +2,43 @@
 package dev.stshell.app
 
 import android.Manifest
-import android.content.pm.PackageManager
-import android.provider.Settings
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.PersistableBundle
+import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.window.OnBackInvokedCallback
-import android.window.OnBackInvokedDispatcher
 import android.webkit.WebView
 import android.widget.*
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import dev.stshell.core.ComponentKind
+import dev.stshell.core.LauncherGeometry
+import dev.stshell.core.LauncherUiState
+import dev.stshell.core.UpdateReport
+import dev.stshell.core.UpdateState
 import java.util.concurrent.Executors
 
-class MainActivity : Activity() {
-    /** Views inside the control panel that track live session state. */
-    private class Panel(
-        val root: ScrollView,
-        val phase: TextView,
-        val detail: TextView,
-        val measure: TextView,
-        val step: TextView,
-        val progress: ProgressBar,
-        val protection: TextView,
-        val observer: TextView,
-        val reopen: View,
-    )
-
+class MainActivity : Activity(), ControlPanelListener {
     private lateinit var launcher: LauncherLayout
-    private var panel: Panel? = null
     private var latestState = LauncherUiState()
-    private var renderedState: LauncherUiState? = null
     private var controlsOpen = false
     private var pendingProtection = false
     private var checkingDialog: AlertDialog? = null
     private val closePanelOnBack = OnBackInvokedCallback { closeControls() }
+    private val controlPanel by lazy(LazyThreadSafetyMode.NONE) { ControlPanel(this, this) }
 
     /** Keeps asset and log reads off the main thread; the UI only gets results. */
     private val background = Executors.newSingleThreadExecutor { runnable ->
@@ -94,18 +85,15 @@ class MainActivity : Activity() {
     fun openControls() {
         if (controlsOpen || isFinishing || isDestroyed) return
         WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
-        // The panel is built once per Activity and reused: reopening it should
-        // not re-inflate a dozen views and re-allocate their drawables.
-        val sheet = panel ?: buildPanel().also { panel = it }
+        val panel = controlPanel
         controlsOpen = true
         launcher.browserHost.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        launcher.showPanel(sheet.root) { closeControls() }
+        panel.update(latestState)
+        launcher.showPanel(panel.root) { closeControls() }
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, closePanelOnBack)
-        renderedState = null
-        updatePanelState()
-        sheet.root.requestFocus()
+        panel.root.requestFocus()
     }
-    fun closeControls() {
+    override fun closeControls() {
         if (!controlsOpen) return
         controlsOpen = false
         onBackInvokedDispatcher.unregisterOnBackInvokedCallback(closePanelOnBack)
@@ -113,145 +101,31 @@ class MainActivity : Activity() {
         launcher.browserHost.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 
-    /** Assembles the styled control panel; see LauncherStyle for the vocabulary. */
-    private fun buildPanel(): Panel {
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(20))
-        }
-        column.addView(LauncherStyle.grabber(this), LinearLayout.LayoutParams(dp(38), dp(4)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(12)
-        })
-        val heading = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        heading.addView(LauncherStyle.title(this, R.string.launcher_panel_title),
-            LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(LauncherStyle.textAction(this, R.string.launcher_panel_close) { closeControls() })
-        column.addView(heading)
-
-        // Status card: phase, detail, progress and the two live capability chips.
-        val card = LauncherStyle.card(this)
-        val phaseRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        val phase = LauncherStyle.phaseLabel(this).apply { id = R.id.launcher_panel_phase }
-        val step = LauncherStyle.body(this, 12f).apply { id = R.id.launcher_panel_step }
-        phaseRow.addView(phase, LinearLayout.LayoutParams(0, -2, 1f))
-        phaseRow.addView(step)
-        card.addView(phaseRow)
-        val detail = LauncherStyle.body(this, 13f).apply {
-            id = R.id.launcher_panel_status
-            maxLines = 3
-        }
-        card.addView(detail, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-        val progress = LauncherStyle.progressBar(this).apply { id = R.id.launcher_panel_progress }
-        card.addView(progress, LinearLayout.LayoutParams(-1, dp(8)).apply { topMargin = dp(10) })
-        val measure = LauncherStyle.body(this, 12f).apply { id = R.id.launcher_panel_percent }
-        card.addView(measure, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-        val chips = LinearLayout(this).apply {
-            id = R.id.launcher_panel_chips
-            orientation = LinearLayout.HORIZONTAL
-        }
-        val protection = LauncherStyle.chip(this, "", getColor(R.color.launcher_text_secondary))
-        val observer = LauncherStyle.chip(this, "", getColor(R.color.launcher_text_secondary))
-        chips.addView(protection)
-        chips.addView(observer, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-        card.addView(chips, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
-        column.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-
-        fun action(labelRes: Int, kind: LauncherStyle.ButtonKind = LauncherStyle.ButtonKind.SECONDARY, callback: () -> Unit) =
-            LauncherStyle.button(this, labelRes, kind) {
-                closeControls()
-                try { callback() } catch (error: Exception) { notice(error.message ?: getString(R.string.action_failed)) }
-            }
-        fun section(titleRes: Int, vararg rows: View) {
-            column.addView(LauncherStyle.sectionTitle(this, titleRes))
-            val group = LauncherStyle.card(this)
-            for ((index, row) in rows.withIndex()) {
-                group.addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (index > 0) topMargin = dp(8) })
-            }
-            column.addView(group, LinearLayout.LayoutParams(-1, -2))
-        }
-
-        // Page-only recovery: rebuild the WebView while Node keeps running.
-        // The whole row is hidden unless the service is healthy and just the
-        // page is broken, so a hidden action leaves no gap behind.
-        val reopen = LauncherStyle.actionRow(this,
-            action(R.string.action_reopen_page) { SessionController.reopenBrowser() }
-                .apply { id = R.id.launcher_action_reopen_page }).apply { visibility = View.GONE }
-        section(R.string.section_service,
-            LauncherStyle.actionRow(this, action(R.string.action_start, LauncherStyle.ButtonKind.PRIMARY) { SessionController.start() }),
-            reopen,
-            LauncherStyle.actionRow(this,
-                action(R.string.action_restart) { confirmServiceAction(getString(R.string.confirm_restart_title)) { SessionController.stop(restart = true) } },
-                action(R.string.action_stop, LauncherStyle.ButtonKind.DANGER) { confirmServiceAction(getString(R.string.confirm_stop_title)) { SessionController.stop() } }))
-        section(R.string.section_update,
-            LauncherStyle.actionRow(this, action(R.string.action_check_update, LauncherStyle.ButtonKind.TONAL) { checkForUpdates() }),
-            LauncherStyle.actionRow(this, action(R.string.action_redownload) { confirmRedownload() }))
-        section(R.string.section_system,
-            LauncherStyle.actionRow(this,
-                action(R.string.action_background_protection) { toggleProtection() },
-                action(R.string.action_battery_settings) { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }))
-        section(R.string.section_diagnostics,
-            LauncherStyle.actionRow(this,
-                action(R.string.action_diagnostics) { copyDiagnostic() },
-                action(R.string.action_startup_log) { showStartupLog() }),
-            LauncherStyle.actionRow(this, action(R.string.action_about) { showAbout() }))
-
-        val sheet = ScrollView(this).apply {
-            id = R.id.launcher_controls_sheet
-            background = LauncherStyle.sheetBackground(this@MainActivity)
-            addView(column)
-            isVerticalScrollBarEnabled = false
-            clipToOutline = true
-            accessibilityPaneTitle = getString(R.string.launcher_panel_title)
-            isFocusableInTouchMode = true
-        }
-        return Panel(sheet, phase, detail, measure, step, progress, protection, observer, reopen)
-    }
-
-    private fun dp(value: Int) = LauncherStyle.dp(this, value.toFloat())
-
     fun showState(state: LauncherUiState) {
         latestState = state
         launcher.updateState(state)
-        updatePanelState()
-    }
-    private fun updatePanelState() {
-        val sheet = panel ?: return
-        if (!controlsOpen) return
-        val state = latestState
-        if (state == renderedState) return
-        renderedState = state
-        val phase = state.displayPhase
-        sheet.phase.text = getString(InstallProgress.labelRes(phase))
-        LauncherStyle.applyDot(sheet.phase, getColor(InstallProgress.toneRes(phase)))
-        val stepIndex = state.step
-        sheet.step.text = if (stepIndex > 0) getString(R.string.progress_step, stepIndex, InstallProgress.STEP_COUNT) else ""
-        sheet.step.visibility = if (stepIndex > 0) View.VISIBLE else View.GONE
-        sheet.detail.text = state.displayDetail.ifEmpty { getString(R.string.progress_detail_empty) }
-        val measure = InstallProgress.measure(this, state.progress)
-        // ServerPhase owns "is startup in progress", not a string list here.
-        val busy = state.session.serverPhase.busy
-        sheet.progress.visibility = if (busy) View.VISIBLE else View.GONE
-        sheet.measure.visibility = if (busy) View.VISIBLE else View.GONE
-        // Work with no countable total still says something: "进行中…".
-        sheet.measure.text = measure.ifEmpty { getString(R.string.progress_working) }
-        val percent = state.progress.percent
-        sheet.progress.isIndeterminate = percent == null
-        if (percent != null) { sheet.progress.max = 100; sheet.progress.progress = percent }
-        chip(sheet.protection, getString(when {
-            state.protection.enabled && state.protection.wakeHeld -> R.string.chip_wake_held
-            state.protection.enabled -> R.string.chip_protection_on
-            else -> R.string.chip_protection_off
-        }),
-            if (state.protection.enabled) R.color.launcher_success else R.color.launcher_text_secondary)
-        chip(sheet.observer, getString(if (state.observer.observerReady) R.string.chip_observer_ready else R.string.chip_observer_waiting),
-            if (state.observer.observerReady) R.color.launcher_success else R.color.launcher_warning)
-        sheet.reopen.visibility = if (state.canReopenBrowser) View.VISIBLE else View.GONE
-    }
-    private fun chip(view: TextView, text: String, colorRes: Int) {
-        if (view.text != text) view.text = text
-        LauncherStyle.applyDot(view, getColor(colorRes))
+        if (controlsOpen) controlPanel.update(state)
     }
 
+    override fun onStartSession() = SessionController.start()
+    override fun onReopenPage() = SessionController.reopenBrowser()
+    override fun onRestartSession() = confirmServiceAction(getString(R.string.confirm_restart_title)) {
+        SessionController.stop(restart = true)
+    }
+    override fun onStopSession() = confirmServiceAction(getString(R.string.confirm_stop_title)) {
+        SessionController.stop()
+    }
+    override fun onCheckUpdates() = checkForUpdates()
+    override fun onRedownloadSources() = confirmRedownload()
+    override fun onToggleProtection() = toggleProtection()
+    override fun onOpenBatterySettings() {
+        startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+    }
+    override fun onCopyDiagnostics() = copyDiagnostic()
+    override fun onOpenStartupLog() = showStartupLog()
+    override fun onOpenAbout() = showAbout()
+
+    private fun dp(value: Int) = LauncherStyle.dp(this, value.toFloat())
 
     /** Dark alert styling so dialogs match the immersive launcher chrome. */
     private fun dialog() = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
@@ -521,7 +395,7 @@ class MainActivity : Activity() {
         catch (_: Exception) { notice(getString(R.string.open_link_failed)) }
     }
 
-    fun notice(text: String) { Toast.makeText(this, text, Toast.LENGTH_LONG).show() }
+    override fun notice(text: String) { Toast.makeText(this, text, Toast.LENGTH_LONG).show() }
     override fun onStart() { super.onStart(); SessionController.activityVisibility(true) }
     override fun onStop() { SessionController.activityVisibility(false); super.onStop() }
     override fun onSaveInstanceState(outState: Bundle) {
@@ -535,7 +409,6 @@ class MainActivity : Activity() {
         UpdateChecker.detach(updateCallback)
         checkingDialog?.dismiss(); checkingDialog = null
         closeControls()
-        panel = null
         background.shutdownNow()
         SessionController.detach(this)
         super.onDestroy()

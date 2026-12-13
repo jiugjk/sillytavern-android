@@ -140,7 +140,7 @@ def main():
             raise ValueError('Payload ZIP should not be redundantly compressed')
         if apk.read('assets/licenses/AGPL-3.0.txt') != (ROOT / 'LICENSE').read_bytes(): raise ValueError('Missing AGPL license')
         libs = [x for x in apk.infolist() if x.filename.startswith('lib/') and x.filename.endswith('.so')]
-        if {x.filename for x in libs} != {f'lib/arm64-v8a/{n}' for n in ('libnode.so', 'libstprobe.so', 'libc++_shared.so')}:
+        if {x.filename for x in libs} != {f'lib/arm64-v8a/{n}' for n in ('libnode.so', 'libstnodebridge.so', 'libc++_shared.so')}:
             raise ValueError('Unexpected native inventory')
         for item in libs:
             if item.compress_type != zipfile.ZIP_STORED: raise ValueError('Native library must be stored uncompressed')

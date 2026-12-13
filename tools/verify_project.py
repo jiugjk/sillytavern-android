@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify source pins and the diagnostic Android project's fixed policy."""
+import hashlib
 import subprocess
 import sys
 from runtime_common import ROOT, capture, read_lock, sha256
@@ -16,7 +17,10 @@ def main():
         raise ValueError('SillyTavern submodule is not at the locked commit')
     if capture(['git', '-C', upstream, 'status', '--porcelain']).strip():
         raise ValueError('SillyTavern submodule is modified/untracked; adaptations belong outside it')
-    if sha256(upstream / 'package-lock.json') != lock['sillytavern']['packageLockSha256']:
+    # The lock hash is defined over the pinned Git blob. Windows Git settings
+    # may check out text files with CRLF while retaining the same source commit.
+    package_lock = (upstream / 'package-lock.json').read_bytes().replace(b'\r\n', b'\n')
+    if hashlib.sha256(package_lock).hexdigest() != lock['sillytavern']['packageLockSha256']:
         raise ValueError('SillyTavern package-lock.json checksum mismatch')
     if sha256(ROOT / 'android/gradle/wrapper/gradle-wrapper.jar') != lock['android']['gradleWrapperJarSha256']:
         raise ValueError('Gradle wrapper JAR checksum mismatch')

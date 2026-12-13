@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-package dev.stshell.app
+package dev.stshell.core
 
 import org.json.JSONObject
 
 /**
  * Update model. Everything here is pure: it turns "what is installed" plus
  * "what GitHub reports" into a report the panel can render, and it decides
- * nothing about the network. [UpdateChecker] owns the requests.
+ * nothing about the network. The Android app owns the requests.
  */
 
 enum class UpdateState { CURRENT, AVAILABLE, UNKNOWN }

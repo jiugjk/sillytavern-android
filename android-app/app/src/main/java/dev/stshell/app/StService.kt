@@ -6,8 +6,10 @@ import android.content.Intent
 import android.os.*
 import android.system.Os
 import android.system.OsConstants
-import dev.stshell.probe.NativeNode
-import org.json.JSONObject
+import dev.stshell.core.LocalOrigin
+import dev.stshell.core.ProgressUnit
+import dev.stshell.core.ServiceStateMachine
+import dev.stshell.runtime.NativeNode
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileLock
@@ -15,6 +17,7 @@ import java.nio.file.Files
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import org.json.JSONObject
 
 /** Runs the bundled Node server in a private bound service process. */
 class StService : Service() {

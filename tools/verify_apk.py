@@ -47,7 +47,7 @@ def main():
             raise ValueError('APK carries the wrong runtime manifest')
         libraries = [entry for entry in package.infolist() if entry.filename.startswith('lib/') and entry.filename.endswith('.so')]
         names = {entry.filename for entry in libraries}
-        expected = {'lib/arm64-v8a/libnode.so', 'lib/arm64-v8a/libstprobe.so', 'lib/arm64-v8a/libc++_shared.so'}
+        expected = {'lib/arm64-v8a/libnode.so', 'lib/arm64-v8a/libstnodebridge.so', 'lib/arm64-v8a/libc++_shared.so'}
         if names != expected:
             raise ValueError(f'Unexpected APK native inventory: {sorted(names)}')
         for entry in libraries:

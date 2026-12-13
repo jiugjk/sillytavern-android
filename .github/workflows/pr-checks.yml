@@ -1,0 +1,77 @@
+name: Pull request checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Kotlin core
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.0.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6.3.0
+        with:
+          validate-wrappers: true
+      - run: ./android-app/gradlew -p android-app/core --no-daemon test
+
+  host:
+    name: Host and server regressions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Read pinned Node and npm versions
+        id: versions
+        run: |
+          echo "node=$(jq -r .node.version upstream.lock.json)" >> "$GITHUB_OUTPUT"
+          echo "npm=$(jq -r .npmVersion config/payload-policy.json)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/android-toolchain
+        with:
+          android-sdk: 'false'
+          node-version: ${{ steps.versions.outputs.node }}
+          npm-version: ${{ steps.versions.outputs.npm }}
+      - name: Check source and build policies
+        run: |
+          python3 tools/verify_project.py
+          python3 tools/icons/verify.py
+          python3 -m unittest discover -s tests/host -p 'test_*.py' -v
+      - name: Prepare installer and pinned SillyTavern payload
+        run: |
+          python3 tools/app/prepare_installer.py
+          python3 tools/payload/prepare.py
+          python3 tools/payload/verify.py
+      - name: Run all host tests including the real server
+        run: node --test tests/host/*.test.mjs
+
+  icons:
+    name: Icon generation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v7.0.0
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install -r tools/icons/requirements.txt
+      - run: python3 tools/icons/generate.py --check
+      - run: python3 tools/icons/test_icons.py -v

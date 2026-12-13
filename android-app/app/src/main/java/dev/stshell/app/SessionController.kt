@@ -8,16 +8,30 @@ import android.net.http.SslError
 import android.os.*
 import android.view.ViewGroup
 import android.webkit.*
+import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
-import androidx.webkit.WebMessageCompat
-import org.json.JSONObject
+import dev.stshell.core.BrowserNavigationTracker
+import dev.stshell.core.BrowserPhase
+import dev.stshell.core.DefaultUiLanguage
+import dev.stshell.core.DomPollSchedule
+import dev.stshell.core.DomStatus
+import dev.stshell.core.GenerationState
+import dev.stshell.core.LauncherUiState
+import dev.stshell.core.LocalOrigin
+import dev.stshell.core.ObserverSnapshot
+import dev.stshell.core.Progress
+import dev.stshell.core.ProgressUnit
+import dev.stshell.core.ProtectionSnapshot
+import dev.stshell.core.ServerPhase
+import dev.stshell.core.SessionState
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.lang.ref.WeakReference
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
+import org.json.JSONObject
 
 /** Retains the WebView and bound Node connection across Activity instances. */
 @SuppressLint("SetJavaScriptEnabled")

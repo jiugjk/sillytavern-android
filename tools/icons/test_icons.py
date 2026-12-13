@@ -51,7 +51,7 @@ class IconTests(unittest.TestCase):
         self.assertTrue(any(min(r, g, b) > 240 and a > 200 for r, g, b, a in pixels))
 
     def test_checked_in_assets_and_source_are_unchanged(self):
-        self.assertEqual(sha(SOURCE.read_bytes()), SOURCE_HASH)
+        self.assertEqual(sha(SOURCE.read_bytes().replace(b'\r\n', b'\n')), SOURCE_HASH)
         for name, data in self.outputs.items():
             self.assertEqual((RES / name).read_bytes(), data, name)
 

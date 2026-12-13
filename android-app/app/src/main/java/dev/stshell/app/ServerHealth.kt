@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package dev.stshell.app
 
-import org.json.JSONArray
-import org.json.JSONObject
+import dev.stshell.core.LocalOrigin
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
 
 object ServerHealth {
     data class Result(val status: Int, val text: String, val headers: Map<String, List<String>>)

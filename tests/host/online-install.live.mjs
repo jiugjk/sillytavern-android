@@ -8,6 +8,7 @@ import net from 'node:net';
 import crypto from 'node:crypto';
 import { once } from 'node:events';
 import { spawn, execFileSync } from 'node:child_process';
+import { pythonExecutable } from './python.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gitFixture } from './git-fixture.mjs';
 
@@ -19,7 +20,7 @@ const installerRoot = path.join(work, 'installer');
 const state = path.join(work, 'state');
 fs.mkdirSync(state, { mode: 0o700 });
 const pointer = JSON.parse(fs.readFileSync(path.join(ROOT, 'build/installer/current.json')));
-execFileSync('python3', ['-c', `import sys,json; from pathlib import Path; sys.path.insert(0,'tools/app'); from prepare_installer import current,POLICY; from common import verify_zip; a,p=current(); verify_zip(a/'payload.zip',json.loads((a/'manifest.json').read_text()),Path(sys.argv[1]),POLICY); (Path(sys.argv[1])/'payload-manifest.json').write_bytes((a/'manifest.json').read_bytes())`, installerRoot], { cwd: ROOT });
+execFileSync(pythonExecutable, ['-c', `import sys,json; from pathlib import Path; sys.path.insert(0,'tools/app'); from prepare_installer import current,POLICY; from common import verify_zip; a,p=current(); verify_zip(a/'payload.zip',json.loads((a/'manifest.json').read_text()),Path(sys.argv[1]),POLICY); (Path(sys.argv[1])/'payload-manifest.json').write_bytes((a/'manifest.json').read_bytes())`, installerRoot], { cwd: ROOT });
 const { prepareOnlineLaunch, verifyInstallation } = await import(pathToFileURL(path.join(installerRoot, 'shell/first-install.mjs')));
 const required = ['ST-Prompt-Template', 'JS-Slash-Runner', 'st-theater'];
 const report = { scope: 'live-github-npm-linux-host', work, passed: false, results: [] };

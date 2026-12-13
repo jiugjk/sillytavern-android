@@ -45,9 +45,10 @@ android {
         }
     }
     sourceSets["main"].assets.srcDir(generatedAssets)
+    sourceSets["main"].java.srcDir(shellRoot.resolve("android/native-bridge/src/main/java"))
     externalNativeBuild {
         cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
+            path = shellRoot.resolve("android/native-bridge/src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
         }
     }

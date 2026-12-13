@@ -33,7 +33,7 @@
 
 ```bash
 python3 tools/app/prepare_installer.py
-(cd android-app && ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease)
+(cd android-app && ./gradlew --no-daemon :core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease)
 python3 tools/app/verify.py --variant debug --require-signature android-app/app/build/outputs/apk/debug/app-debug.apk
 python3 tools/app/verify.py --variant release android-app/app/build/outputs/apk/release/app-release-unsigned.apk
 ```

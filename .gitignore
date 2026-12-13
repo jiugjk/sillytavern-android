@@ -10,6 +10,8 @@
 /android-app/local.properties
 /android-app/**/build/
 /android-app/**/.cxx/
+/android-app/core/.gradle/
+/android-app/core/.kotlin/
 /node_modules/
 __pycache__/
 *.pyc

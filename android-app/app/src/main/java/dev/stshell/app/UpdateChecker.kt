@@ -5,13 +5,21 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
-import org.json.JSONObject
+import dev.stshell.core.AppUpdate
+import dev.stshell.core.AppVersions
+import dev.stshell.core.ComponentUpdate
+import dev.stshell.core.InstalledComponent
+import dev.stshell.core.UpdateCatalog
+import dev.stshell.core.UpdateFlight
+import dev.stshell.core.UpdateReport
+import dev.stshell.core.collectUpdates
 import java.io.File
 import java.io.InputStream
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
 import javax.net.ssl.HttpsURLConnection
+import org.json.JSONObject
 
 /**
  * Read-only update check against the same GitHub endpoints the on-device

@@ -7,6 +7,8 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { pythonExecutable } from './python.mjs';
 import { treeInventory, verifyInstallation, extractSource } from '../../runtime/mobile/first-install.mjs';
 
 const sha = data => crypto.createHash('sha256').update(data).digest('hex');
@@ -14,7 +16,7 @@ const sha = data => crypto.createHash('sha256').update(data).digest('hex');
 const pointer = JSON.parse(fs.readFileSync(new URL('../../build/installer/current.json', import.meta.url)));
 const artifact = new URL(`../../build/installer/${pointer.payloadId}/`, import.meta.url);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'installer-unit-'));
-execFileSync('python3', ['-c', 'import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])', new URL('payload.zip', artifact).pathname, work]);
+execFileSync(pythonExecutable, ['-c', 'import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])', fileURLToPath(new URL('payload.zip', artifact)), work]);
 const require = createRequire(path.join(work, 'shell/npm/package.json'));
 const tar = require('tar');
 process.on('exit', () => fs.rmSync(work, { recursive: true, force: true }));
@@ -53,7 +55,7 @@ test('unexpected file, directory, symlink and changed manifest are rejected', as
 for (const kind of ['traversal', 'symlink', 'hardlink', 'duplicate', 'mixed-root']) {
     test(`GitHub archive rejects ${kind}`, async () => {
         const archive = path.join(work, kind + '.tgz');
-        execFileSync('python3', ['-c', `import tarfile,io,sys
+        execFileSync(pythonExecutable, ['-c', `import tarfile,io,sys
 with tarfile.open(sys.argv[1],'w:gz') as t:
  def add(name,kind=tarfile.REGTYPE):
   i=tarfile.TarInfo(name);i.type=kind;i.size=0;i.linkname='/tmp/outside';t.addfile(i,io.BytesIO())

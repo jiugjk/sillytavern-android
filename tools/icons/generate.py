@@ -39,7 +39,9 @@ def xml_bytes(element):
 
 
 def artwork():
-    data = SOURCE.read_bytes()
+    # Normalize Git's optional Windows checkout conversion so the generated
+    # vectors remain tied to the exact pinned UTF-8 source blob.
+    data = SOURCE.read_bytes().replace(b'\r\n', b'\n')
     if sha(data) != SOURCE_HASH or sha(BACKGROUND_SOURCE.read_bytes()) != BACKGROUND_HASH:
         raise ValueError('Upstream icon source changed; review the new artwork before generating')
     root = ET.fromstring(data)
